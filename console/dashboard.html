@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fast Proxy - Management Console</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1, h2 {
+            color: #333;
+        }
+        .card {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            padding: 20px;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+        }
+        .stat-box {
+            background-color: #f9f9f9;
+            border-radius: 6px;
+            padding: 15px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .stat-label {
+            font-size: 14px;
+            color: #7f8c8d;
+        }
+        .chart-container {
+            height: 300px;
+            margin-top: 20px;
+        }
+        .request-log {
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .log-entry {
+            margin-bottom: 5px;
+            border-bottom: 1px solid #34495e;
+            padding-bottom: 5px;
+        }
+        .controls {
+            margin-bottom: 20px;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 8px 16px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        .remove-btn {
+            background-color: #e74c3c;
+        }
+        .remove-btn:hover {
+            background-color: #c0392b;
+        }
+        .efficiency-gauge {
+            width: 100%;
+            height: 20px;
+            background-color: #ecf0f1;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        .efficiency-fill {
+            height: 100%;
+            background-color: #27ae60;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+        .url-form {
+            display: flex;
+            margin-bottom: 15px;
+        }
+        .url-form input[type="text"] {
+            flex-grow: 1;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-right: 10px;
+        }
+        .blocklist {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .blocklist li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        .blocklist li:last-child {
+            border-bottom: none;
+        }
+        .nav-tabs {
+            display: flex;
+            border-bottom: 1px solid #ddd;
+            margin-bottom: 20px;
+        }
+        .nav-tabs .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            border-bottom: none;
+            border-radius: 4px 4px 0 0;
+            margin-right: 5px;
+        }
+        .nav-tabs .tab.active {
+            background-color: white;
+            border-color: #ddd;
+            border-bottom-color: white;
+            margin-bottom: -1px;
+        }
+        .tab-content {
+            margin-top: 20px;
+        }
+        .tab-pane {
+            display: none;
+        }
+        .tab-pane.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Fast Proxy - Management Console</h1>
+        
+        <div class="nav-tabs">
+            <div class="tab active" data-tab="performance">Performance</div>
+            <div class="tab" data-tab="blocklist">URL Management</div>
+            <div class="tab" data-tab="logs">Logs</div>
+        </div>
+        
+        <div class="tab-content">
+            <!-- Performance Tab -->
+            <div class="tab-pane active" id="performance-tab">
+                <div class="card controls">
+                    <button id="refresh-btn">Refresh Data</button>
+                    <button id="reset-btn">Reset Statistics</button>
+                </div>
+                
+                <div class="card">
+                    <h2>Cache Performance Metrics</h2>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-value" id="cached-requests">0</div>
+                            <div class="stat-label">Cached Requests</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value" id="non-cached-requests">0</div>
+                            <div class="stat-label">Non-Cached Requests</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value" id="avg-cached-time">0 ms</div>
+                            <div class="stat-label">Avg. Cached Response Time</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value" id="avg-non-cached-time">0 ms</div>
+                            <div class="stat-label">Avg. Non-Cached Response Time</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value" id="time-saved">0 ms</div>
+                            <div class="stat-label">Time Saved Per Request</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value" id="total-time-saved">0 ms</div>
+                            <div class="stat-label">Total Time Saved</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value" id="cache-hit-rate">0%</div>
+                            <div class="stat-label">Cache Hit Rate</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value" id="efficiency-percentage">0%</div>
+                            <div class="stat-label">Efficiency</div>
+                            <div class="efficiency-gauge">
+                                <div class="efficiency-fill" id="efficiency-fill"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- URL Management Tab -->
+            <div class="tab-pane" id="blocklist-tab">
+                <div class="card">
+                    <h2>URL Blocking Management</h2>
+                    <div class="url-form">
+                        <input type="text" id="block-url-input" placeholder="Enter URL to block (e.g., example.com or http://example.com)">
+                        <button id="block-url-btn">Block URL</button>
+                    </div>
+                    <div id="block-url-feedback"></div>
+                    
+                    <h3>Currently Blocked URLs</h3>
+                    <div id="blocked-urls-container">
+                        <p>Loading blocked URLs...</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Logs Tab -->
+            <div class="tab-pane" id="logs-tab">
+                <div class="card">
+                    <h2>Request Log</h2>
+                    <div id="request-log" class="request-log">
+                        <div class="log-entry">Waiting for log entries...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Tab functionality
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', function() {
+                    // Remove active class from all tabs
+                    tabs.forEach(t => t.classList.remove('active'));
+                    // Add active class to clicked tab
+                    this.classList.add('active');
+                    
+                    // Hide all tab panes
+                    document.querySelectorAll('.tab-pane').forEach(pane => {
+                        pane.classList.remove('active');
+                    });
+                    
+                    // Show the clicked tab's pane
+                    const tabName = this.getAttribute('data-tab');
+                    document.getElementById(tabName + '-tab').classList.add('active');
+                });
+            });
+            
+            // Initial data load
+            fetchMetrics();
+            fetchBlockedUrls();
+            setupEventSource();
+            
+            // Event listeners
+            document.getElementById('refresh-btn').addEventListener('click', fetchMetrics);
+            document.getElementById('reset-btn').addEventListener('click', resetStats);
+            document.getElementById('block-url-btn').addEventListener('click', blockUrl);
+            
+            // Refresh blocked URLs list every 30 seconds
+            setInterval(fetchBlockedUrls, 30000);
+        });
+        
+        function fetchMetrics() {
+            fetch('/metrics')
+                .then(response => response.json())
+                .then(data => {
+                    updateStatistics(data);
+                })
+                .catch(error => {
+                    console.error('Error fetching metrics:', error);
+                });
+        }
+        
+        function updateStatistics(data) {
+            // Cache hits and misses
+            document.getElementById('cache-hit-rate').textContent = 
+                (data.hit_rate * 100).toFixed(1) + '%';
+            
+            // Timing data
+            if (data.timing) {
+                document.getElementById('cached-requests').textContent = 
+                    data.timing.cached_requests;
+                document.getElementById('non-cached-requests').textContent = 
+                    data.timing.non_cached_requests;
+                document.getElementById('avg-cached-time').textContent = 
+                    data.timing.avg_cached_time_ms.toFixed(2) + ' ms';
+                document.getElementById('avg-non-cached-time').textContent = 
+                    data.timing.avg_non_cached_time_ms.toFixed(2) + ' ms';
+                document.getElementById('time-saved').textContent = 
+                    data.timing.time_saved_per_request_ms.toFixed(2) + ' ms';
+                document.getElementById('total-time-saved').textContent = 
+                    data.timing.total_time_saved_ms.toFixed(2) + ' ms';
+                document.getElementById('efficiency-percentage').textContent = 
+                    data.timing.efficiency_percent.toFixed(1) + '%';
+                
+                // Update efficiency gauge
+                const efficiencyPercent = Math.min(Math.max(data.timing.efficiency_percent, 0), 100);
+                document.getElementById('efficiency-fill').style.width = efficiencyPercent + '%';
+            }
+        }
+        
+        function resetStats() {
+            fetch('/timing', {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Stats reset:', data);
+                fetchMetrics();
+            })
+            .catch(error => {
+                console.error('Error resetting stats:', error);
+            });
+        }
+        
+        function setupEventSource() {
+            const evtSource = new EventSource('/logs');
+            const logContainer = document.getElementById('request-log');
+            
+            evtSource.onmessage = function(event) {
+                const logEntry = document.createElement('div');
+                logEntry.className = 'log-entry';
+                logEntry.textContent = event.data;
+                
+                logContainer.insertBefore(logEntry, logContainer.firstChild);
+                
+                // Limit the number of log entries to prevent memory issues
+                if (logContainer.children.length > 100) {
+                    logContainer.removeChild(logContainer.lastChild);
+                }
+            };
+            
+            evtSource.onerror = function() {
+                console.log('EventSource connection closed or errored');
+                evtSource.close();
+                
+                // Try to reconnect after 5 seconds
+                setTimeout(setupEventSource, 5000);
+            };
+        }
+        
+        function fetchBlockedUrls() {
+            fetch('/blocked')
+                .then(response => response.json())
+                .then(data => {
+                    const container = document.getElementById('blocked-urls-container');
+                    
+                    if (data.length === 0) {
+                        container.innerHTML = '<p>No URLs are currently blocked</p>';
+                        return;
+                    }
+                    
+                    let html = '<ul class="blocklist">';
+                    data.forEach(url => {
+                        html += `
+                            <li>
+                                <span>${url}</span>
+                                <button class="remove-btn" onclick="unblockUrl('${url}')">Unblock</button>
+                            </li>
+                        `;
+                    });
+                    html += '</ul>';
+                    
+                    container.innerHTML = html;
+                })
+                .catch(error => {
+                    console.error('Error fetching blocked URLs:', error);
+                    document.getElementById('blocked-urls-container').innerHTML = 
+                        '<p>Error loading blocked URLs</p>';
+                });
+        }
+        
+        function blockUrl() {
+            const urlInput = document.getElementById('block-url-input');
+            const url = urlInput.value.trim();
+            const feedbackElement = document.getElementById('block-url-feedback');
+            
+            if (!url) {
+                feedbackElement.innerHTML = '<p style="color: red;">Please enter a URL</p>';
+                return;
+            }
+            
+            fetch('/block', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ URL: url })
+            })
+            .then(response => response.json())
+            .then(data => {
+                feedbackElement.innerHTML = `<p style="color: green;">Successfully blocked: ${data.domain}</p>`;
+                urlInput.value = '';
+                fetchBlockedUrls();
+            })
+            .catch(error => {
+                console.error('Error blocking URL:', error);
+                feedbackElement.innerHTML = `<p style="color: red;">Error blocking URL: ${error.message}</p>`;
+            });
+        }
+        
+        function unblockUrl(url) {
+            fetch('/unblock', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ URL: url })
+            })
+            .then(response => response.json())
+            .then(data => {
+                fetchBlockedUrls(); // Refresh the list of blocked URLs
+            })
+            .catch(error => {
+                console.error('Error unblocking URL:', error);
+                alert('Error unblocking URL: ' + error.message);
+            });
+        }
+    </script>
+</body>
+</html>
