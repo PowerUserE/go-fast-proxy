@@ -1,4 +1,3 @@
-
 package main
 
 import (
@@ -13,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"go-fast-proxy/console"
-	"go-fast-proxy/internal/blocklist"
-	"go-fast-proxy/internal/cache"
-	"go-fast-proxy/internal/handler"
+	"github.com/PowerUserE/go-fast-proxy/console"
+	"github.com/PowerUserE/go-fast-proxy/internal/blocklist"
+	"github.com/PowerUserE/go-fast-proxy/internal/cache"
+	"github.com/PowerUserE/go-fast-proxy/internal/handler"
 )
 
 var (
@@ -78,13 +77,13 @@ func handleConnection(clientConn net.Conn) {
 	// Check if domain is blocked
 	if blocklist.IsBlocked(domainToCheck) {
 		fmt.Printf("BLOCKED: %s %s\n", clientReq.Method, domainToCheck)
-		
+
 		// Send Forbidden response
 		clientConn.Write([]byte("HTTP/1.1 403 Forbidden\r\n\r\n"))
 		if clientReq.Method != http.MethodConnect {
 			clientConn.Write([]byte("<html><body><h1>Access Denied</h1><p>This domain has been blocked by the proxy administrator.</p></body></html>"))
 		}
-		
+
 		// Log the blocked request
 		logRequest(clientReq, 403)
 		console.BroadcastLog(fmt.Sprintf("BLOCKED: %s %s", clientReq.Method, domainToCheck))
@@ -107,10 +106,10 @@ func handleConnection(clientConn net.Conn) {
 			// Record cache hit timing
 			duration := time.Since(startTime)
 			console.GlobalTimingStats.RecordCachedRequest(duration)
-			
+
 			clientConn.Write(cachedResp)
 			logRequest(clientReq, 200)
-			console.BroadcastLog(fmt.Sprintf("CACHE HIT: %s %s (%.2fms)", 
+			console.BroadcastLog(fmt.Sprintf("CACHE HIT: %s %s (%.2fms)",
 				clientReq.Method, fullURL, float64(duration.Microseconds())/1000))
 			return
 		}
@@ -146,7 +145,7 @@ func handleConnection(clientConn net.Conn) {
 	// Calculate and record the non-cached request duration
 	duration := time.Since(startTime)
 	console.GlobalTimingStats.RecordNonCachedRequest(duration)
-	console.BroadcastLog(fmt.Sprintf("CACHE MISS: %s %s (%.2fms)", 
+	console.BroadcastLog(fmt.Sprintf("CACHE MISS: %s %s (%.2fms)",
 		clientReq.Method, fullURL, float64(duration.Microseconds())/1000))
 
 	// Read response body and cache if applicable
@@ -168,7 +167,6 @@ func handleConnection(clientConn net.Conn) {
 	clientConn.Write(respBytes)
 	logRequest(clientReq, targetResp.StatusCode)
 }
-
 
 // Helper functions
 func getFullURL(req *http.Request) string {
@@ -243,11 +241,10 @@ func startAdminServer() {
 	http.HandleFunc("/logs", console.StreamLogs)
 	http.HandleFunc("/metrics", console.MetricsHandler(cacheStore))
 	http.HandleFunc("/timing", console.TimingHandler())
-	
+
 	// Dashboard
-	http.HandleFunc("/", console.DashboardHandler())
-	http.Handle("/static/", http.StripPrefix("/static/", console.ServeStaticFiles()))
-	
+	http.HandleFunc("/{$}", console.DashboardHandler)
+
 	fmt.Println("Admin server listening on :8081")
 	fmt.Println("Dashboard available at http://localhost:8081/")
 	http.ListenAndServe(":8081", nil)
@@ -265,22 +262,20 @@ func blockURL(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Bad request: "+err.Error(), http.StatusBadRequest)
 		return
 	}
-	
+
 	// Add to blocklist
 	blocklist.Add(data.URL)
-	
+
 	// Get the domain that was blocked for the response
 	domain := blocklist.ExtractDomain(data.URL)
-	
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
-		"status": "success",
+		"status":  "success",
 		"message": "Domain blocked successfully",
-		"domain": domain,
+		"domain":  domain,
 	})
 }
-
-
 
 func unblockURL(w http.ResponseWriter, r *http.Request) {
 	var data struct{ URL string }
@@ -288,17 +283,17 @@ func unblockURL(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Bad request: "+err.Error(), http.StatusBadRequest)
 		return
 	}
-	
+
 	// Get the domain for the response before removing
 	domain := blocklist.ExtractDomain(data.URL)
-	
+
 	// Remove from blocklist
 	blocklist.Remove(data.URL)
-	
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
-		"status": "success",
+		"status":  "success",
 		"message": "Domain unblocked successfully",
-		"domain": domain,
+		"domain":  domain,
 	})
 }

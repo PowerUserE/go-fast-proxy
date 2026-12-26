@@ -3,14 +3,13 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"go-fast-proxy/internal/blocklist"
+	"github.com/PowerUserE/go-fast-proxy/internal/blocklist"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -277,13 +276,13 @@ func TestBlockAndUnblockURL(t *testing.T) {
 
 func TestListBlocked(t *testing.T) {
 	// Clear blocklist
-	blocklist.BlockedURLs = sync.Map{}
+	blocklist.BlockedDomains.Clear()
 
 	// Add some test URLs
 	testURLs := []string{
-		"http://example1.com",
-		"http://example2.com",
-		"http://example3.com",
+		"example1.com",
+		"example2.com",
+		"example3.com",
 	}
 
 	for _, url := range testURLs {
@@ -332,10 +331,3 @@ func TestListBlocked(t *testing.T) {
 		blocklist.Remove(url)
 	}
 }
-
-// Note: Testing main() function and handleConnection() are challenging as they involve
-// network operations and goroutines. Typically, these would be tested with integration tests.
-// For unit testing, we should refactor to make them more testable by:
-// 1. Extracting more logic into separate functions
-// 2. Using dependency injection for external resources
-// 3. Making network operations mockable

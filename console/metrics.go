@@ -5,14 +5,14 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"go-fast-proxy/internal/cache"
+	"github.com/PowerUserE/go-fast-proxy/internal/cache"
 )
 
 type Metrics struct {
-	Hits        int     `json:"hits"`
-	Misses      int     `json:"misses"`
-	HitRate     float64 `json:"hit_rate"`
-	ActiveItems int     `json:"active_items"`
+	Hits        int                    `json:"hits"`
+	Misses      int                    `json:"misses"`
+	HitRate     float64                `json:"hit_rate"`
+	ActiveItems int                    `json:"active_items"`
 	Timing      map[string]interface{} `json:"timing,omitempty"` // Added timing information
 }
 
