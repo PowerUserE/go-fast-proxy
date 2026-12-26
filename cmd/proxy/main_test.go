@@ -2,12 +2,16 @@ package main
 
 import (
 	"encoding/json"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/PowerUserE/go-fast-proxy/internal/blocklist"
+	"github.com/PowerUserE/go-fast-proxy/internal/cache"
 )
 
 func TestBlockAndUnblockURL(t *testing.T) {
@@ -106,5 +110,73 @@ func TestListBlocked(t *testing.T) {
 	// Clean up
 	for _, url := range testURLs {
 		blocklist.Remove(url)
+	}
+}
+
+func TestAdminRequestChecks(t *testing.T) {
+	admin := adminHandler(cache.NewLRUCache(1))
+	blocklist.BlockedDomains.Clear()
+	defer blocklist.BlockedDomains.Clear()
+
+	for _, tc := range []struct {
+		name, method, path, host, origin, body string
+		want                                   int
+	}{
+		{"dashboard", "GET", "/", "localhost:8081", "", "", 200},
+		{"dashboard by IP", "GET", "/", "127.0.0.1:8081", "", "", 200},
+		{"dashboard by IPv6", "GET", "/", "[::1]:8081", "", "", 200},
+		{"rebound domain", "GET", "/blocked", "evil.test:8081", "", "", 403},
+		{"rebound domain, matching origin", "POST", "/block", "evil.test", "http://evil.test", `{"url":"a.test"}`, 403},
+		{"cross-site block", "POST", "/block", "localhost:8081", "https://evil.test", `{"url":"a.test"}`, 403},
+		{"cross-site unblock", "POST", "/unblock", "localhost:8081", "http://localhost:3000", `{"url":"a.test"}`, 403},
+		{"cross-site reset", "POST", "/reset", "localhost:8081", "null", "", 403},
+		{"block by GET", "GET", "/block", "localhost:8081", "", `{"url":"a.test"}`, 405},
+		{"unblock by GET", "GET", "/unblock", "localhost:8081", "", `{"url":"a.test"}`, 405},
+		{"invalid domain", "POST", "/block", "localhost:8081", "", `{"url":"not a domain"}`, 400},
+		{"same-origin block", "POST", "/block", "localhost:8081", "http://localhost:8081", `{"url":"ok.test"}`, 200},
+		{"command-line block", "POST", "/block", "localhost:8081", "", `{"url":"ok.test"}`, 200},
+		{"same-origin reset", "POST", "/reset", "localhost:8081", "http://localhost:8081", "", 204},
+		{"unknown path", "GET", "/nope", "localhost:8081", "", "", 404},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+			req.Host = tc.host
+			if tc.origin != "" {
+				req.Header.Set("Origin", tc.origin)
+			}
+			resp := httptest.NewRecorder()
+			admin.ServeHTTP(resp, req)
+			if resp.Code != tc.want {
+				t.Errorf("got %d, want %d", resp.Code, tc.want)
+			}
+		})
+	}
+	if blocklist.IsBlocked("a.test") {
+		t.Error("a refused request changed the blocklist")
+	}
+}
+
+func TestStalledClientIsDisconnected(t *testing.T) {
+	srv := newServer(http.NotFoundHandler())
+	if srv.ReadHeaderTimeout == 0 || srv.IdleTimeout == 0 {
+		t.Fatal("server has no client timeouts")
+	}
+	srv.ReadHeaderTimeout = 50 * time.Millisecond
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go srv.Serve(l)
+	defer srv.Close()
+
+	c, err := net.Dial("tcp", l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(5 * time.Second))
+	io.WriteString(c, "GET / HT")
+	if _, err := io.ReadAll(c); err != nil {
+		t.Errorf("connection was left open: %v", err)
 	}
 }

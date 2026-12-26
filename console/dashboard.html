@@ -160,7 +160,7 @@
         
         <div class="nav-tabs">
             <div class="tab active" data-tab="performance">Performance</div>
-            <div class="tab" data-tab="blocklist">URL Management</div>
+            <div class="tab" data-tab="blocklist">Blocklist</div>
             <div class="tab" data-tab="logs">Logs</div>
         </div>
         
@@ -214,19 +214,20 @@
                 </div>
             </div>
             
-            <!-- URL Management Tab -->
+            <!-- Blocklist Tab -->
             <div class="tab-pane" id="blocklist-tab">
                 <div class="card">
-                    <h2>URL Blocking Management</h2>
+                    <h2>Blocked Domains</h2>
+                    <p>Blocking a domain also blocks its subdomains.</p>
                     <div class="url-form">
-                        <input type="text" id="block-url-input" placeholder="Enter URL to block (e.g., example.com or http://example.com)">
-                        <button id="block-url-btn">Block URL</button>
+                        <input type="text" id="block-url-input" placeholder="Domain or URL to block (e.g., example.com)">
+                        <button id="block-url-btn">Block</button>
                     </div>
                     <div id="block-url-feedback"></div>
                     
-                    <h3>Currently Blocked URLs</h3>
+                    <h3>Currently Blocked</h3>
                     <div id="blocked-urls-container">
-                        <p>Loading blocked URLs...</p>
+                        <p>Loading...</p>
                     </div>
                 </div>
             </div>
@@ -319,17 +320,30 @@
         }
         
         function resetStats() {
-            fetch('/timing', {
-                method: 'POST'
-            })
-            .then(response => response.json())
-            .then(data => {
-                console.log('Stats reset:', data);
-                fetchMetrics();
-            })
-            .catch(error => {
-                console.error('Error resetting stats:', error);
+            post('/reset')
+                .then(fetchMetrics)
+                .catch(error => console.error('Error resetting stats:', error));
+        }
+        
+        // Rejects with the server's message if the request fails.
+        async function post(path, data) {
+            const response = await fetch(path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
             });
+            if (!response.ok) {
+                throw new Error((await response.text()).trim());
+            }
+            return response;
+        }
+        
+        // Text only, never HTML: domains come from user input.
+        function showMessage(element, text, color) {
+            const p = document.createElement('p');
+            p.textContent = text;
+            p.style.color = color || '';
+            element.replaceChildren(p);
         }
         
         function setupEventSource() {
@@ -359,81 +373,61 @@
         }
         
         function fetchBlockedUrls() {
+            const container = document.getElementById('blocked-urls-container');
             fetch('/blocked')
                 .then(response => response.json())
-                .then(data => {
-                    const container = document.getElementById('blocked-urls-container');
-                    
-                    if (data.length === 0) {
-                        container.innerHTML = '<p>No URLs are currently blocked</p>';
+                .then(domains => {
+                    if (domains.length === 0) {
+                        showMessage(container, 'No domains are currently blocked');
                         return;
                     }
-                    
-                    let html = '<ul class="blocklist">';
-                    data.forEach(url => {
-                        html += `
-                            <li>
-                                <span>${url}</span>
-                                <button class="remove-btn" onclick="unblockUrl('${url}')">Unblock</button>
-                            </li>
-                        `;
+                    const list = document.createElement('ul');
+                    list.className = 'blocklist';
+                    domains.forEach(domain => {
+                        const name = document.createElement('span');
+                        name.textContent = domain;
+                        const button = document.createElement('button');
+                        button.className = 'remove-btn';
+                        button.textContent = 'Unblock';
+                        button.addEventListener('click', () => unblockUrl(domain));
+                        const item = document.createElement('li');
+                        item.append(name, button);
+                        list.append(item);
                     });
-                    html += '</ul>';
-                    
-                    container.innerHTML = html;
+                    container.replaceChildren(list);
                 })
                 .catch(error => {
-                    console.error('Error fetching blocked URLs:', error);
-                    document.getElementById('blocked-urls-container').innerHTML = 
-                        '<p>Error loading blocked URLs</p>';
+                    console.error('Error fetching blocked domains:', error);
+                    showMessage(container, 'Error loading blocked domains');
                 });
         }
         
         function blockUrl() {
             const urlInput = document.getElementById('block-url-input');
+            const feedback = document.getElementById('block-url-feedback');
             const url = urlInput.value.trim();
-            const feedbackElement = document.getElementById('block-url-feedback');
-            
             if (!url) {
-                feedbackElement.innerHTML = '<p style="color: red;">Please enter a URL</p>';
+                showMessage(feedback, 'Please enter a domain', 'red');
                 return;
             }
-            
-            fetch('/block', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ URL: url })
-            })
-            .then(response => response.json())
-            .then(data => {
-                feedbackElement.innerHTML = `<p style="color: green;">Successfully blocked: ${data.domain}</p>`;
-                urlInput.value = '';
-                fetchBlockedUrls();
-            })
-            .catch(error => {
-                console.error('Error blocking URL:', error);
-                feedbackElement.innerHTML = `<p style="color: red;">Error blocking URL: ${error.message}</p>`;
-            });
+            post('/block', { url })
+                .then(response => response.json())
+                .then(data => {
+                    showMessage(feedback, 'Blocked ' + data.domain, 'green');
+                    urlInput.value = '';
+                    fetchBlockedUrls();
+                })
+                .catch(error => showMessage(feedback, error.message, 'red'));
         }
         
         function unblockUrl(url) {
-            fetch('/unblock', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ URL: url })
-            })
-            .then(response => response.json())
-            .then(data => {
-                fetchBlockedUrls(); // Refresh the list of blocked URLs
-            })
-            .catch(error => {
-                console.error('Error unblocking URL:', error);
-                alert('Error unblocking URL: ' + error.message);
-            });
+            const feedback = document.getElementById('block-url-feedback');
+            post('/unblock', { url })
+                .then(() => {
+                    showMessage(feedback, 'Unblocked ' + url, 'green');
+                    fetchBlockedUrls();
+                })
+                .catch(error => showMessage(feedback, error.message, 'red'));
         }
     </script>
 </body>

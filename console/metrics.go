@@ -26,7 +26,7 @@ func MetricsHandler(cache *cache.LRUCache) http.HandlerFunc {
 			hitRate = float64(hits) / float64(hits+misses)
 		}
 
-		activeItems := getActiveCacheSize(cache)
+		activeItems := cache.GetSize()
 
 		// Get timing statistics
 		timingStats := GlobalTimingStats.GetStats()
@@ -44,7 +44,11 @@ func MetricsHandler(cache *cache.LRUCache) http.HandlerFunc {
 	}
 }
 
-// getActiveCacheSize returns the current number of active items in the cache
-func getActiveCacheSize(c *cache.LRUCache) int {
-	return c.GetSize()
+// ResetHandler zeroes the counters behind the dashboard. Cached items are kept.
+func ResetHandler(cache *cache.LRUCache) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		GlobalTimingStats.Reset()
+		cache.ResetMetrics()
+		w.WriteHeader(http.StatusNoContent)
+	}
 }

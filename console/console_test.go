@@ -275,27 +275,3 @@ func TestMetricsHandler(t *testing.T) {
 		t.Errorf("Expected active items %d, got %d", expectedActiveItems, metrics.ActiveItems)
 	}
 }
-
-// Test getActiveCacheSize function
-func TestGetActiveCacheSize(t *testing.T) {
-	// Create test cache with known size
-	testCache := cache.NewLRUCache(10)
-
-	// Initially should be empty
-	size := getActiveCacheSize(testCache)
-	if size != 0 {
-		t.Errorf("Expected initial size 0, got %d", size)
-	}
-
-	// Add some items
-	for i := 0; i < 5; i++ {
-		key := fmt.Sprintf("key%d", i)
-		testCache.Set(key, []byte("data"), time.Hour)
-	}
-
-	// Size should now be 5
-	size = getActiveCacheSize(testCache)
-	if size != 5 {
-		t.Errorf("Expected size 5, got %d", size)
-	}
-}

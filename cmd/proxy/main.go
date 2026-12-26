@@ -2,7 +2,6 @@
 package main
 
 import (
-	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -11,8 +10,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/PowerUserE/go-fast-proxy/console"
-	"github.com/PowerUserE/go-fast-proxy/internal/blocklist"
 	"github.com/PowerUserE/go-fast-proxy/internal/cache"
 	"github.com/PowerUserE/go-fast-proxy/internal/handler"
 )
@@ -58,64 +55,4 @@ func newServer(h http.Handler) *http.Server {
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-}
-
-func adminHandler(cacheStore *cache.LRUCache) http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/blocked", listBlocked)
-	mux.HandleFunc("/block", blockURL)
-	mux.HandleFunc("/unblock", unblockURL)
-	mux.HandleFunc("/logs", console.StreamLogs)
-	mux.HandleFunc("/metrics", console.MetricsHandler(cacheStore))
-	mux.HandleFunc("/timing", console.TimingHandler())
-	mux.HandleFunc("/{$}", console.DashboardHandler)
-	return mux
-}
-
-func listBlocked(w http.ResponseWriter, r *http.Request) {
-	domains := blocklist.GetAllBlocked()
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(domains)
-}
-
-func blockURL(w http.ResponseWriter, r *http.Request) {
-	var data struct{ URL string }
-	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
-		http.Error(w, "Bad request: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	// Add to blocklist
-	blocklist.Add(data.URL)
-
-	// Get the domain that was blocked for the response
-	domain := blocklist.ExtractDomain(data.URL)
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
-		"status":  "success",
-		"message": "Domain blocked successfully",
-		"domain":  domain,
-	})
-}
-
-func unblockURL(w http.ResponseWriter, r *http.Request) {
-	var data struct{ URL string }
-	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
-		http.Error(w, "Bad request: "+err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	// Get the domain for the response before removing
-	domain := blocklist.ExtractDomain(data.URL)
-
-	// Remove from blocklist
-	blocklist.Remove(data.URL)
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
-		"status":  "success",
-		"message": "Domain unblocked successfully",
-		"domain":  domain,
-	})
 }
