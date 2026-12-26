@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -270,6 +271,46 @@ func TestConnectionIsReused(t *testing.T) {
 		if body, _ := io.ReadAll(resp.Body); string(body) != path {
 			t.Errorf("got %q, want %q", body, path)
 		}
+	}
+}
+
+// Keeping too few idle connections makes a busy proxy run out of local ports.
+func TestUpstreamConnectionsAreReused(t *testing.T) {
+	_, client := startProxy(t, 0)
+	const parallel, rounds = 20, 5
+	var opened atomic.Int32
+	var arrived sync.WaitGroup
+	origin := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		arrived.Done()
+		arrived.Wait() // hold every request in the round open at once
+	}))
+	origin.Config.ConnState = func(_ net.Conn, s http.ConnState) {
+		if s == http.StateNew {
+			opened.Add(1)
+		}
+	}
+	origin.Start()
+	defer origin.Close()
+
+	for i := 0; i < rounds; i++ {
+		arrived.Add(parallel)
+		var done sync.WaitGroup
+		for j := 0; j < parallel; j++ {
+			done.Add(1)
+			go func() {
+				defer done.Done()
+				resp, err := client.Get(origin.URL)
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				resp.Body.Close()
+			}()
+		}
+		done.Wait()
+	}
+	if n := opened.Load(); n > parallel*rounds/2 {
+		t.Errorf("opened %d connections for %d requests, %d at a time", n, parallel*rounds, parallel)
 	}
 }
 
