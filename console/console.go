@@ -8,9 +8,8 @@ import (
 )
 
 var (
-	logChannel = make(chan string, 100)
-	clients    = make(map[chan string]struct{})
-	clientsMu  sync.Mutex
+	clients   = make(map[chan string]struct{})
+	clientsMu sync.Mutex
 )
 
 func StreamLogs(w http.ResponseWriter, r *http.Request) {
@@ -22,9 +21,9 @@ func StreamLogs(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
+	flusher.Flush()
 
-	messageChan := make(chan string)
+	messageChan := make(chan string, 64) // absorbs bursts; beyond this, entries are dropped
 	clientsMu.Lock()
 	clients[messageChan] = struct{}{}
 	clientsMu.Unlock()
@@ -33,7 +32,6 @@ func StreamLogs(w http.ResponseWriter, r *http.Request) {
 		clientsMu.Lock()
 		delete(clients, messageChan)
 		clientsMu.Unlock()
-		close(messageChan)
 	}()
 
 	for {
