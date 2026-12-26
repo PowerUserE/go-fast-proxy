@@ -1,8 +1,13 @@
 # go-fast-proxy
 
-An HTTP/HTTPS forward proxy in Go with no dependencies. It caches plain HTTP
-responses, blocks domains, and has a live web dashboard. Originally built for a
-university networks module (CSU33032).
+A small HTTP/HTTPS forward proxy written in Go, with no dependencies. It sits
+between your browser and the web, and gives you a live dashboard to see and
+control what passes through.
+
+- **Forwards** HTTP requests and tunnels HTTPS
+- **Caches** HTTP responses in memory, following each site's caching headers
+- **Blocks** domains and their subdomains, changeable while it runs
+- **Shows** live requests, cache hits and response times in the dashboard
 
 ## Run it
 
