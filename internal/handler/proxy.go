@@ -40,6 +40,7 @@ func New(c *cache.LRUCache, adminPort uint16) *Proxy {
 		ResponseHeaderTimeout: 60 * time.Second,
 		IdleConnTimeout:       90 * time.Second,
 		MaxIdleConns:          100,
+		MaxIdleConnsPerHost:   100,
 		DisableCompression:    true, // pass bodies through as the origin sent them
 	}
 	return p
