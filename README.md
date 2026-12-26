@@ -88,3 +88,7 @@ cache holds the 100 most recently used responses.
 ```sh
 go test -race ./...
 ```
+
+## Licence
+
+[MIT](LICENSE)
