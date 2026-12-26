@@ -1,121 +1,80 @@
+// Package blocklist holds the set of blocked domains. It lives in memory only.
 package blocklist
 
 import (
-	"fmt"
+	"net/netip"
 	"net/url"
+	"sort"
 	"strings"
 	"sync"
 )
 
-var (
-	BlockedDomains sync.Map
-	Debug          = true // Set to false in production
-)
+// BlockedDomains maps normalised domains (see ExtractDomain) to struct{}{}.
+var BlockedDomains sync.Map
 
-// ExtractDomain extracts the domain from a URL string or host:port
-func ExtractDomain(urlStr string) string {
-	// Special handling for host:port format (CONNECT requests)
-	if strings.Contains(urlStr, ":") && !strings.Contains(urlStr, "://") {
-		host := strings.Split(urlStr, ":")[0]
-		return strings.ToLower(host)
+// ExtractDomain returns the normalised host of a URL, host, host:port or IP
+// address, or "" if there is none.
+func ExtractDomain(s string) string {
+	s = strings.TrimSpace(s)
+
+	// A bare IPv6 address would otherwise look like host:port.
+	if ip, err := netip.ParseAddr(strings.Trim(s, "[]")); err == nil {
+		return normaliseIP(ip)
 	}
 
-	// Ensure URL has a scheme
-	if !strings.Contains(urlStr, "://") {
-		urlStr = "http://" + urlStr
+	if i := strings.Index(s, "://"); i < 0 || strings.ContainsAny(s[:i], "/?#") {
+		s = "http://" + s
 	}
-
-	parsed, err := url.Parse(urlStr)
+	parsed, err := url.Parse(s)
 	if err != nil {
-		if Debug {
-			fmt.Printf("Error parsing URL '%s': %v\n", urlStr, err)
-		}
 		return ""
 	}
 
-	// Return domain in lowercase (domains are case-insensitive)
-	return strings.ToLower(parsed.Hostname())
-}
-
-// IsDomainBlocked checks if a domain or any of its parent domains are blocked
-func IsDomainBlocked(domain string) bool {
-	domain = strings.ToLower(domain)
-
-	// Direct match
-	if _, ok := BlockedDomains.Load(domain); ok {
-		return true
+	// "example.com." is the same host as "example.com".
+	host := strings.TrimRight(strings.ToLower(parsed.Hostname()), ".")
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return normaliseIP(ip)
 	}
-
-	// Check for parent domain or subdomain matches
-	result := false
-	BlockedDomains.Range(func(key, _ interface{}) bool {
-		blockedDomain := key.(string)
-
-		// Check if domain is a subdomain of blockedDomain
-		// or if blockedDomain is a subdomain of domain
-		if domain == blockedDomain ||
-			strings.HasSuffix(domain, "."+blockedDomain) ||
-			strings.HasSuffix(blockedDomain, "."+domain) {
-			result = true
-			return false // Stop iteration
-		}
-		return true
-	})
-
-	return result
+	return host
 }
 
-// IsBlocked checks if a URL or host:port's domain is blocked
+func normaliseIP(ip netip.Addr) string {
+	return ip.Unmap().WithZone("").String()
+}
+
+// IsBlocked reports whether the host of a URL or host:port, or any parent
+// domain of it, is blocked.
 func IsBlocked(urlOrHost string) bool {
 	domain := ExtractDomain(urlOrHost)
-	if domain == "" {
-		return false
-	}
-
-	blocked := IsDomainBlocked(domain)
-	if Debug {
-		if blocked {
-			fmt.Printf("BLOCKED domain: %s (from: %s)\n", domain, urlOrHost)
-		} else {
-			fmt.Printf("ALLOWED domain: %s (from: %s)\n", domain, urlOrHost)
+	for domain != "" {
+		if _, ok := BlockedDomains.Load(domain); ok {
+			return true
 		}
+		_, domain, _ = strings.Cut(domain, ".")
 	}
-
-	return blocked
+	return false
 }
 
-// Add extracts domain from a URL and adds it to the blocklist
+// Add blocks the domain of a URL, along with its subdomains.
 func Add(urlStr string) {
-	domain := ExtractDomain(urlStr)
-	if domain == "" {
-		return
-	}
-
-	BlockedDomains.Store(domain, struct{}{})
-	if Debug {
-		fmt.Printf("Added domain to blocklist: %s\n", domain)
+	if domain := ExtractDomain(urlStr); domain != "" {
+		BlockedDomains.Store(domain, struct{}{})
 	}
 }
 
-// Remove extracts domain from a URL and removes it from the blocklist
+// Remove unblocks the domain of a URL.
 func Remove(urlStr string) {
-	domain := ExtractDomain(urlStr)
-	if domain == "" {
-		return
-	}
-
-	BlockedDomains.Delete(domain)
-	if Debug {
-		fmt.Printf("Removed domain from blocklist: %s\n", domain)
-	}
+	BlockedDomains.Delete(ExtractDomain(urlStr))
 }
 
-// GetAllBlocked returns a list of all blocked domains
+// GetAllBlocked returns the blocked domains in alphabetical order. It is never
+// nil, so it encodes as a JSON array even when empty.
 func GetAllBlocked() []string {
-	var domains []string
-	BlockedDomains.Range(func(key, _ interface{}) bool {
+	domains := []string{}
+	BlockedDomains.Range(func(key, _ any) bool {
 		domains = append(domains, key.(string))
 		return true
 	})
+	sort.Strings(domains)
 	return domains
 }
