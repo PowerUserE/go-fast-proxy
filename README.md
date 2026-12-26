@@ -21,8 +21,14 @@ curl -x http://127.0.0.1:8080 http://example.com/
 curl -x http://127.0.0.1:8080 https://example.com/
 ```
 
-Or set `127.0.0.1:8080` as the HTTP and HTTPS proxy in your browser. The proxy
-prints one line per request.
+The proxy prints one line per request. Run this twice and the second line says
+`HIT`, because this site allows caching for a minute:
+
+```sh
+curl -x http://127.0.0.1:8080 http://neverssl.com/
+```
+
+You can also set `127.0.0.1:8080` as the HTTP and HTTPS proxy in your browser.
 
 | Flag      | Default          | Purpose                        |
 | --------- | ---------------- | ------------------------------ |
