@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"go-fast-proxy/internal/cache"
+	"github.com/PowerUserE/go-fast-proxy/internal/cache"
 )
 
 // Helper function to create a test cache

@@ -14,15 +14,15 @@ func TimingHandler() http.HandlerFunc {
 			GlobalTimingStats.Reset()
 			w.WriteHeader(http.StatusOK)
 			json.NewEncoder(w).Encode(map[string]string{
-				"status": "success",
+				"status":  "success",
 				"message": "Timing statistics reset successfully",
 			})
 			return
 		}
-		
+
 		// Handle GET method for retrieving timing stats
 		stats := GlobalTimingStats.GetStats()
-		
+
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(stats)
 	}

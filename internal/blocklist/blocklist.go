@@ -1,4 +1,3 @@
-
 package blocklist
 
 import (
@@ -10,7 +9,7 @@ import (
 
 var (
 	BlockedDomains sync.Map
-	Debug = true // Set to false in production
+	Debug          = true // Set to false in production
 )
 
 // ExtractDomain extracts the domain from a URL string or host:port
@@ -20,12 +19,12 @@ func ExtractDomain(urlStr string) string {
 		host := strings.Split(urlStr, ":")[0]
 		return strings.ToLower(host)
 	}
-	
+
 	// Ensure URL has a scheme
 	if !strings.Contains(urlStr, "://") {
 		urlStr = "http://" + urlStr
 	}
-	
+
 	parsed, err := url.Parse(urlStr)
 	if err != nil {
 		if Debug {
@@ -33,7 +32,7 @@ func ExtractDomain(urlStr string) string {
 		}
 		return ""
 	}
-	
+
 	// Return domain in lowercase (domains are case-insensitive)
 	return strings.ToLower(parsed.Hostname())
 }
@@ -41,28 +40,28 @@ func ExtractDomain(urlStr string) string {
 // IsDomainBlocked checks if a domain or any of its parent domains are blocked
 func IsDomainBlocked(domain string) bool {
 	domain = strings.ToLower(domain)
-	
+
 	// Direct match
 	if _, ok := BlockedDomains.Load(domain); ok {
 		return true
 	}
-	
+
 	// Check for parent domain or subdomain matches
 	result := false
 	BlockedDomains.Range(func(key, _ interface{}) bool {
 		blockedDomain := key.(string)
-		
+
 		// Check if domain is a subdomain of blockedDomain
 		// or if blockedDomain is a subdomain of domain
-		if domain == blockedDomain || 
-		   strings.HasSuffix(domain, "."+blockedDomain) || 
-		   strings.HasSuffix(blockedDomain, "."+domain) {
+		if domain == blockedDomain ||
+			strings.HasSuffix(domain, "."+blockedDomain) ||
+			strings.HasSuffix(blockedDomain, "."+domain) {
 			result = true
 			return false // Stop iteration
 		}
 		return true
 	})
-	
+
 	return result
 }
 
@@ -72,7 +71,7 @@ func IsBlocked(urlOrHost string) bool {
 	if domain == "" {
 		return false
 	}
-	
+
 	blocked := IsDomainBlocked(domain)
 	if Debug {
 		if blocked {
@@ -81,7 +80,7 @@ func IsBlocked(urlOrHost string) bool {
 			fmt.Printf("ALLOWED domain: %s (from: %s)\n", domain, urlOrHost)
 		}
 	}
-	
+
 	return blocked
 }
 
@@ -91,7 +90,7 @@ func Add(urlStr string) {
 	if domain == "" {
 		return
 	}
-	
+
 	BlockedDomains.Store(domain, struct{}{})
 	if Debug {
 		fmt.Printf("Added domain to blocklist: %s\n", domain)
@@ -104,7 +103,7 @@ func Remove(urlStr string) {
 	if domain == "" {
 		return
 	}
-	
+
 	BlockedDomains.Delete(domain)
 	if Debug {
 		fmt.Printf("Removed domain from blocklist: %s\n", domain)

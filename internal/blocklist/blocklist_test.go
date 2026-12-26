@@ -8,7 +8,7 @@ import (
 
 func TestBlocklist(t *testing.T) {
 	// Clear the blocklist before test
-	BlockedURLs = sync.Map{}
+	BlockedDomains.Clear()
 
 	// Test Add and IsBlocked
 	testURL := "http://example.com"
@@ -33,7 +33,7 @@ func TestBlocklist(t *testing.T) {
 
 func TestMultipleURLs(t *testing.T) {
 	// Clear the blocklist before test
-	BlockedURLs = sync.Map{}
+	BlockedDomains.Clear()
 
 	urls := []string{
 		"http://example1.com",
@@ -72,7 +72,7 @@ func TestMultipleURLs(t *testing.T) {
 
 func TestConcurrentAccess(t *testing.T) {
 	// Clear the blocklist before test
-	BlockedURLs = sync.Map{}
+	BlockedDomains.Clear()
 
 	const numGoroutines = 10
 	const numOperations = 100

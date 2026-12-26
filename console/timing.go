@@ -22,7 +22,7 @@ var GlobalTimingStats = &TimingStats{}
 func (t *TimingStats) RecordCachedRequest(duration time.Duration) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	
+
 	t.cachedRequests++
 	t.totalCachedTime += duration
 }
@@ -31,7 +31,7 @@ func (t *TimingStats) RecordCachedRequest(duration time.Duration) {
 func (t *TimingStats) RecordNonCachedRequest(duration time.Duration) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	
+
 	t.nonCachedRequests++
 	t.totalNonCachedTime += duration
 }
@@ -40,12 +40,12 @@ func (t *TimingStats) RecordNonCachedRequest(duration time.Duration) {
 func (t *TimingStats) GetStats() map[string]interface{} {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
-	
+
 	stats := make(map[string]interface{})
-	
+
 	stats["cached_requests"] = t.cachedRequests
 	stats["non_cached_requests"] = t.nonCachedRequests
-	
+
 	// Calculate averages
 	var avgCachedTime, avgNonCachedTime time.Duration
 	if t.cachedRequests > 0 {
@@ -54,24 +54,24 @@ func (t *TimingStats) GetStats() map[string]interface{} {
 	} else {
 		stats["avg_cached_time_ms"] = 0
 	}
-	
+
 	if t.nonCachedRequests > 0 {
 		avgNonCachedTime = time.Duration(int64(t.totalNonCachedTime) / t.nonCachedRequests)
 		stats["avg_non_cached_time_ms"] = float64(avgNonCachedTime.Microseconds()) / 1000
 	} else {
 		stats["avg_non_cached_time_ms"] = 0
 	}
-	
+
 	// Calculate time savings and efficiency
 	if t.cachedRequests > 0 && t.nonCachedRequests > 0 {
 		// Time saved per request (ms)
-		timeSavedPerRequest := float64(avgNonCachedTime.Microseconds() - avgCachedTime.Microseconds()) / 1000
+		timeSavedPerRequest := float64(avgNonCachedTime.Microseconds()-avgCachedTime.Microseconds()) / 1000
 		stats["time_saved_per_request_ms"] = timeSavedPerRequest
-		
+
 		// Total time saved (ms)
 		totalTimeSaved := timeSavedPerRequest * float64(t.cachedRequests)
 		stats["total_time_saved_ms"] = totalTimeSaved
-		
+
 		// Efficiency percentage
 		if avgNonCachedTime > 0 {
 			efficiency := float64(avgNonCachedTime-avgCachedTime) / float64(avgNonCachedTime) * 100
@@ -84,7 +84,7 @@ func (t *TimingStats) GetStats() map[string]interface{} {
 		stats["total_time_saved_ms"] = 0
 		stats["efficiency_percent"] = 0
 	}
-	
+
 	return stats
 }
 
@@ -92,7 +92,7 @@ func (t *TimingStats) GetStats() map[string]interface{} {
 func (t *TimingStats) Reset() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	
+
 	t.cachedRequests = 0
 	t.nonCachedRequests = 0
 	t.totalCachedTime = 0
