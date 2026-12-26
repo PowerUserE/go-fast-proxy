@@ -116,3 +116,54 @@ func TestConcurrentAccess(t *testing.T) {
 		}
 	}
 }
+
+func TestExtractDomain(t *testing.T) {
+	for in, want := range map[string]string{
+		"example.com":                     "example.com",
+		"Example.COM:443":                 "example.com",
+		"http://example.com:8080/a?b=c":   "example.com",
+		"example.com./":                   "example.com",
+		"example.com/?next=http://b.test": "example.com",
+		"[2001:db8::1]:443":               "2001:db8::1",
+		"[2001:DB8:0::1]":                 "2001:db8::1",
+		"2001:db8::1":                     "2001:db8::1",
+		"http://[2001:db8::1]/":           "2001:db8::1",
+		"[::ffff:10.0.0.1]:80":            "10.0.0.1",
+		"":                                "",
+		"http://":                         "",
+		"not a host":                      "",
+	} {
+		if got := ExtractDomain(in); got != want {
+			t.Errorf("ExtractDomain(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestIsBlockedMatching(t *testing.T) {
+	for _, tc := range []struct {
+		block, host string
+		want        bool
+	}{
+		{"example.com", "ads.example.com:443", true},
+		{"ads.example.com", "example.com", false}, // a subdomain must not block its parent
+		{"example.com", "notexample.com", false},
+		{"example.com", "example.com.", true}, // trailing dot must not bypass the block
+		{"example.com.", "example.com", true},
+		{"[2001:db8::1]:443", "[2001:db8::1]:80", true},
+		{"[2001:db8::1]:443", "[2001:db8::2]:443", false},
+	} {
+		BlockedDomains.Clear()
+		Add(tc.block)
+		if got := IsBlocked(tc.host); got != tc.want {
+			t.Errorf("block %q: IsBlocked(%q) = %v, want %v", tc.block, tc.host, got, tc.want)
+		}
+	}
+	BlockedDomains.Clear()
+}
+
+func TestGetAllBlockedIsNeverNil(t *testing.T) {
+	BlockedDomains.Clear()
+	if got := GetAllBlocked(); got == nil {
+		t.Error("empty blocklist is nil, which encodes as JSON null")
+	}
+}
