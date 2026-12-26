@@ -15,7 +15,7 @@ type LRUCache struct {
 	capacity int
 	items    map[string]*list.Element
 	list     *list.List
-	mutex    sync.RWMutex
+	mutex    sync.Mutex // Get reorders the list, so there are no read-only lookups
 	hits     int
 	misses   int
 }
@@ -34,8 +34,8 @@ func NewLRUCache(capacity int) *LRUCache {
 }
 
 func (c *LRUCache) Get(key string) ([]byte, bool) {
-	c.mutex.RLock()
-	defer c.mutex.RUnlock()
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
 
 	if elem, exists := c.items[key]; exists {
 		entry := elem.Value.(*cacheEntry)
@@ -88,15 +88,22 @@ func (c *LRUCache) Set(key string, data []byte, ttl time.Duration) {
 }
 
 func (c *LRUCache) GetMetrics() (int, int) {
-	c.mutex.RLock()
-	defer c.mutex.RUnlock()
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
 	return c.hits, c.misses
+}
+
+// ResetMetrics zeroes the hit and miss counters. Cached items are kept.
+func (c *LRUCache) ResetMetrics() {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	c.hits, c.misses = 0, 0
 }
 
 // GetSize returns the current number of items in the cache
 func (c *LRUCache) GetSize() int {
-	c.mutex.RLock()
-	defer c.mutex.RUnlock()
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
 	return len(c.items)
 }
 

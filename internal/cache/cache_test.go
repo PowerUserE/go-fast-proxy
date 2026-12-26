@@ -303,3 +303,31 @@ func TestCacheCleanup(t *testing.T) {
 		t.Errorf("Size should be 0 after cleanup. Got %d", size)
 	}
 }
+
+// Get used to mutate the map, list and counters under a read lock, which lost
+// counts and could crash the process with a concurrent map error.
+func TestConcurrentGetCountsEveryHit(t *testing.T) {
+	cache := NewLRUCache(100)
+	for i := 0; i < 100; i++ {
+		cache.Set(fmt.Sprint(i), nil, time.Hour)
+	}
+
+	var wg sync.WaitGroup
+	for g := 0; g < 8; g++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 2000; i++ {
+				cache.Get(fmt.Sprint(i % 100))
+			}
+		}()
+	}
+	wg.Wait()
+
+	if hits, _ := cache.GetMetrics(); hits != 16000 {
+		t.Errorf("hits = %d, want 16000", hits)
+	}
+	if size := cache.GetSize(); size != 100 {
+		t.Errorf("size = %d, want 100", size)
+	}
+}
